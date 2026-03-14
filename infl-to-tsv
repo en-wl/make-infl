@@ -1,0 +1,106 @@
+#!/usr/bin/perl
+
+# Import AGID into database
+
+use strict;
+use warnings;
+
+use utf8;
+use open ':std', ':encoding(UTF-8)';
+#use locale;
+#use POSIX qw(locale_h);
+#setlocale(LC_ALL, "en_US.iso88591");
+#setlocale(LC_ALL, "en_US.UTF-8");
+
+my ($FILE,$DIR);
+if (@ARGV == 0) {
+    $FILE = "./infl.txt";
+    $DIR  = "./";
+} elsif (@ARGV == 2) {
+    $FILE = $ARGV[0];
+    $DIR  = $ARGV[1];
+} else {
+    die "usage: $0 [<FILE> <DIR>]\n";
+}
+
+print "file=$FILE; dir=$DIR\n";
+
+my %MAP = (
+    N => [undef, ['ns']],
+    V => [undef, 
+          ['vd'], 
+          ['vd', 'ms'], 
+          ['vd', 'vg', 'ms'], 
+          ['vd', 'vn', 'vg', 'ms'],
+          ['vd', 'vg', 'ms', 'vs2', 'vs3'], # wit
+          undef,
+          undef,
+          ['vd', 'vd2', 'vn', 'vg', 'ms', 'vs2', 'vs3', 'vs4']], #be
+    A => [undef, undef, ['a1', 'a2']]
+);
+my %POS_MAP = (
+    N => 'n',
+    V => 'm',
+    A => 'a',
+);
+
+open F, $FILE or die;
+open LINE, ">$DIR/agid_line.tab" or die;
+open ENTRY, ">$DIR/agid_entry.tab" or die;
+
+sub sql_bool ($) {$_[0] ? 't' : 'f'}
+
+my $dict = undef;
+
+my $LID = 1;
+my $EID;
+while (<F>) {
+    my $line = $_;
+    my ($base,$pos,$pos_nis,$d) = /^([\w\'-\.]+) ([NVA])(\?)?: (.+)$/l or die "Bad line: $_";
+    $base =~ tr/_/ /;
+    my @d = split / \| /, $d;
+    my $dn = @d + 0;
+    my $map = $MAP{$pos}[$dn];
+    next unless defined $map;
+    my %by_note;
+    my $i = 0;
+    foreach (@d) {
+        my @d2 = split /[,] /;
+        foreach (@d2) {
+            my $note = '';
+            if (s/ (\{.+?\})$//) {
+                $note = $1;
+                $note =~ tr/_/ /;
+            }
+            push @{$by_note{$note}[$i]}, $_;
+        }
+        $i++;
+    }
+    foreach my $note (sort keys %by_note) {
+        print LINE join("\t", $LID, $base, $POS_MAP{$pos}, sql_bool $pos_nis, '', $note), "\n";
+        $EID = $LID + 1;
+        foreach my $i (0 .. $dn-1) {
+            my $BASE_EID = $EID;
+            my $group = $by_note{$note}[$i];
+            $group = $by_note{''}[$i] unless defined $group;
+            foreach (@$group) {
+                my ($word, $confidence, $nis, $variant_level) = /^([\w\'-\.]+)([<~!]?<?)(\??)( [\d\.]+)?$/ 
+                    or die "Bad Entry: $_\n";
+                $word =~ tr/_/ /;
+                if (defined $variant_level) {
+                    if    (int($variant_level) == 1) {$variant_level = 5}
+                    elsif (int($variant_level) == 2) {$variant_level = 7}
+                    elsif ($variant_level > 0)       {$variant_level = 2}
+                    else                             {$variant_level = 0}
+                } else {
+                    $variant_level = 0;
+                }
+                print ENTRY join("\t", ($EID, $LID, $word, $map->[$i], $confidence, sql_bool $nis,
+                                        $variant_level, $variant_level ? $BASE_EID : 0)), "\n";
+                $EID++;
+            }
+            $i++;
+        }
+        $LID = $EID;
+    }
+}

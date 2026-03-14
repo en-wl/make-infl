@@ -20,13 +20,13 @@ use Data::Dumper;
 # Global constants
 #
 
-use vars qw($pos_file $filter_file 
-	    $variant_file
-            $irregular_file $dontuse_file 
-	    $prefix_file $suffix_file
-	    $variant_new_file
-            $out_file $notin_file 
-	    $WITH_POS_ONLY
+use vars qw($pos_file $filter_file
+            $variant_file
+            $irregular_file $dontuse_file
+            $prefix_file $suffix_file
+            $variant_new_file
+            $out_file $notin_file
+            $WITH_POS_ONLY
             $con $vol $y_end $vol_con);
 
 #$WITH_POS_ONLY = 1;
@@ -63,7 +63,7 @@ $vol_con   = "([$con][$vol])([bdfghjklmnpqrstvz])\$";
 #
 
 use vars qw(%word %special %notin %variant %dontuse
-	    %prefix %suffix %equal_variant
+            %prefix %suffix %equal_variant
             $word $inflections_c @inflections
             $is_verb
             @LINES @NOTIN);
@@ -116,48 +116,48 @@ sub try_volcon2 ($)
 {
     local $_ = $word;
     if (/$vol_con$/i) {
-	my $m = exists $word{"${_}e"} ? '!' : '';
-	if (/l$/) {
-	    $a[0] .= '<';
-	    push @a, "$word$_[0]$m";
-	} else {
-	    push @a, "$word$_[0]$m<";
-	}
+        my $m = exists $word{"${_}e"} ? '!' : '';
+        if (/l$/) {
+            $a[0] .= '<';
+            push @a, "$word$_[0]$m";
+        } else {
+            push @a, "$word$_[0]$m<";
+        }
     } elsif (s/([$vol])([$con])$/$1$2$2$_[0]/) {
-	my $m = exists $word{"${word}$2e"} ? '!' : '';
-	if ($m eq '!' || $word !~ /[bdfghjkmnpqrstvz]$/) {
-	    push @a, "$_$m<";
-	} else {
-	    $a[0] .= '<';
-	    push @a, $_;
-	}
+        my $m = exists $word{"${word}$2e"} ? '!' : '';
+        if ($m eq '!' || $word !~ /[bdfghjkmnpqrstvz]$/) {
+            push @a, "$_$m<";
+        } else {
+            $a[0] .= '<';
+            push @a, $_;
+        }
     }
 }
 
 sub compound_find ($$$)
 {
     my ($word,
-	$have,    # a function with sig $, returns true if suffix exists
-	$action)  # an action function with takes in 3 parameters: prefix,suffix,ques
-                  # where ques is true if the compound is questionable.  
+        $have,    # a function with sig $, returns true if suffix exists
+        $action)  # an action function with takes in 3 parameters: prefix,suffix,ques
+                  # where ques is true if the compound is questionable.
       = @_;
     my $prev_pre = '';
     my $prev_suf = '';
-    foreach my $i (3 .. length($word) - 2) 
+    foreach my $i (3 .. length($word) - 2)
     {
-	my $suf = substr($word,-$i);
-	next if $suf eq 'ling'; # causes problems with 'ing' ending that double the l
-	next unless &$have($suf);
-	my $pre = substr($word, 0, length($word)-$i);
-	next unless (exists $word{$pre} || exists $prefix{$pre});
-	next if (exists $prefix{$prev_pre} && ! exists $prefix{$pre});
-	print STDERR ("Warning: Both suffix $prev_suf and $suf found ",
+        my $suf = substr($word,-$i);
+        next if $suf eq 'ling'; # causes problems with 'ing' ending that double the l
+        next unless &$have($suf);
+        my $pre = substr($word, 0, length($word)-$i);
+        next unless (exists $word{$pre} || exists $prefix{$pre});
+        next if (exists $prefix{$prev_pre} && ! exists $prefix{$pre});
+        print STDERR ("Warning: Both suffix $prev_suf and $suf found ",
                       "for word $word, using $suf\n")           if $prev_suf ne '';
-	my $ques = ((length($pre) < 3 && !exists $prefix{$pre})
-		    || (length($suf) < 4 && !exists $suffix{$suf}));
-	&$action($pre,$suf,$ques);
-	$prev_pre = $pre;
-	$prev_suf = $suf;
+        my $ques = ((length($pre) < 3 && !exists $prefix{$pre})
+                    || (length($suf) < 4 && !exists $suffix{$suf}));
+        &$action($pre,$suf,$ques);
+        $prev_pre = $pre;
+        $prev_suf = $suf;
     }
 }
 
@@ -167,49 +167,49 @@ sub try_irregular_suffix ($)
     my @if;
     my $have = sub {exists $special{"$_[0] $p"}};
     my $action = sub {
-	my ($pre,$suf,$ques) = @_;
-	@if = ();
-	foreach (@{$special{"$suf $p"}}) {push @if, {%$_} if $_->{expl} eq ''}
-	map {$_->{word} =~ s/^([A-Za-z])/$pre$1/} @if;
-	if ($ques) {
-	    foreach (@if) {$_->{word} =~ s/^([A-Za-z]+)/$1~~/}
-	} else {
-	    foreach (@a) {die if ref $_; $_ .= '~';}
-	}
+        my ($pre,$suf,$ques) = @_;
+        @if = ();
+        foreach (@{$special{"$suf $p"}}) {push @if, {%$_} if $_->{expl} eq ''}
+        map {$_->{word} =~ s/^([A-Za-z])/$pre$1/} @if;
+        if ($ques) {
+            foreach (@if) {$_->{word} =~ s/^([A-Za-z]+)/$1~~/}
+        } else {
+            foreach (@a) {die if ref $_; $_ .= '~';}
+        }
     };
     compound_find $word, $have, $action;
     push @a, @if;
 }
 
-sub lookup_variant ($) 
+sub lookup_variant ($)
 {
     my $word = $_[0];
     strip $word;
     my $level = $variant{$word};
     my $have = sub {exists $variant{$_[0]}};
     my $action = sub {
-	my ($pre,$suf,$ques) = @_;
-	return if $ques;
-	my $l = $variant{$suf};
-	if (defined $level) {
-	    if ($level == $l) {
-		print STDERR ("Redundant variant entry, \"$word\"", 
-			      " because of \"$suf\" entry.\n");
-		delete $variant{$word};
-	    } else {
-		print STDERR ("Conflicting variant entries: ",
-			      "\"$word $level\" vs. \"$suf $l\". Using $level.\n");
-	    }
-	} else {
-	    $level = $l;
-	}
+        my ($pre,$suf,$ques) = @_;
+        return if $ques;
+        my $l = $variant{$suf};
+        if (defined $level) {
+            if ($level == $l) {
+                print STDERR ("Redundant variant entry, \"$word\"",
+                              " because of \"$suf\" entry.\n");
+                delete $variant{$word};
+            } else {
+                print STDERR ("Conflicting variant entries: ",
+                              "\"$word $level\" vs. \"$suf $l\". Using $level.\n");
+            }
+        } else {
+            $level = $l;
+        }
     };
     compound_find $word, $have, $action;
     return $level;
 }
 
 
-sub plural ($) 
+sub plural ($)
 {
     local $_;
     $_ = $word;
@@ -230,19 +230,19 @@ sub plural ($)
     $_ = $word; s/([$con][$vol])s$/$1sses</   and push @a, $_;
     if ($p eq 'N') {
         $_ = $word; s/$y_end/$1ys</         and push @a, $_;
-	$_ = $word; s/fe?$/ves</            and push @a, $_;
-	$_ = $word; s/a$/ae~/               and push @a, $_;
-	$_ = $word; s/us$/i~/               and push @a, $_;
-	$_ = $word; s/um$/a~/               and push @a, $_;
-	$_ = $word; ((s/([eoy])sis$/$1ses/ and $a[0] .= '<')
-		     or s/is$/es~/)	    and push @a, $_;
-	$_ = $word; s/on$/a~/               and push @a, $_;
-	$_ = $word; s/o$/i~/                and push @a, $_;
-	$_ = $word; s/[ei]x$/ices</         and push @a, $_;
-	$_ = $word; s/([aouy])x$/$1ces</    and push @a, $_;
-	$_ = $word; s/e(a?)u$/e$1ux~/       and push @a, $_;
-	$_ = $word; s/ma$/mata~/            and push @a, $_;
-	$_ = $word; s/itis$/itides</        and push @a, $_;
+        $_ = $word; s/fe?$/ves</            and push @a, $_;
+        $_ = $word; s/a$/ae~/               and push @a, $_;
+        $_ = $word; s/us$/i~/               and push @a, $_;
+        $_ = $word; s/um$/a~/               and push @a, $_;
+        $_ = $word; ((s/([eoy])sis$/$1ses/ and $a[0] .= '<')
+                     or s/is$/es~/)         and push @a, $_;
+        $_ = $word; s/on$/a~/               and push @a, $_;
+        $_ = $word; s/o$/i~/                and push @a, $_;
+        $_ = $word; s/[ei]x$/ices</         and push @a, $_;
+        $_ = $word; s/([aouy])x$/$1ces</    and push @a, $_;
+        $_ = $word; s/e(a?)u$/e$1ux~/       and push @a, $_;
+        $_ = $word; s/ma$/mata~/            and push @a, $_;
+        $_ = $word; s/itis$/itides</        and push @a, $_;
     }
     return @a;
 }
@@ -334,28 +334,28 @@ sub low_variant ($)
 sub infl_eq ($$)
 {
     return ($_[0]->{word} eq $_[1]->{word}
-	    && $_[0]->{level} == $_[1]->{level}
-	    && $_[0]->{expl}  eq $_[1]->{expl}
-	    && $_[0]->{order} == $_[1]->{order});
+            && $_[0]->{level} == $_[1]->{level}
+            && $_[0]->{expl}  eq $_[1]->{expl}
+            && $_[0]->{order} == $_[1]->{order});
 }
 
 sub infl_list_eq_no_order (\@\@)
 {
     return 0 if $#{$_[0]} != $#{$_[1]};
     foreach (0 .. $#{$_[0]}) {
-	return 0 unless ($_[0]->[$_]{word} eq $_[1]->[$_]{word}
-			 && $_[0]->[$_]{level} == $_[1]->[$_]{level}
-			 && $_[0]->[$_]{expl}  eq $_[1]->[$_]{expl})
+        return 0 unless ($_[0]->[$_]{word} eq $_[1]->[$_]{word}
+                         && $_[0]->[$_]{level} == $_[1]->[$_]{level}
+                         && $_[0]->[$_]{expl}  eq $_[1]->[$_]{expl})
     }
     return 1;
 }
 
-sub compare_infl_list 
+sub compare_infl_list
 {
     return $a->{order} <=> $b->{order} unless $a->{order} eq $b->{order};
     return $a->{expl}  cmp $a->{expl}  unless $a->{expl}  eq $b->{expl};
     return $a->{level} <=> $b->{level} unless $a->{level} == $b->{level};
-     
+
     return -1 if ($a->{word} !~ /[\!\~<]/ && $b->{word} =~ /[\!\~<]/);
     return  1 if ($b->{word} !~ /[\!\~<]/ && $a->{word} =~ /[\!\~<]/);
 
@@ -384,51 +384,51 @@ sub separate0 ($$) # $in $order_num
     my $order_num = $_[1];
 
     foreach (@$in) {
-	$_ = {word  => $_, 
-	      level => 0,
-	      expl  => '',
-	      order => 0} unless ref $_;
-	$_->{order} += $order_num;
+        $_ = {word  => $_,
+              level => 0,
+              expl  => '',
+              order => 0} unless ref $_;
+        $_->{order} += $order_num;
     }
 
     my (@in0,@in1);
     foreach (@$in)
     {
-	push @in0,$_ if $_->{order} == $order_num;
-	push @in1,$_ if $_->{order} != $order_num;
+        push @in0,$_ if $_->{order} == $order_num;
+        push @in1,$_ if $_->{order} != $order_num;
     }
 
     foreach my $i (\@in0,\@in1) {
-	next if @$i == 0;
-	my $num_not_set;
-	my $update_state = sub () {
-	    $num_not_set = 0;
-	    foreach (@$i) {$num_not_set++ unless $_->{level_set}}
-	};
-	
-	&$update_state;
-	next unless $num_not_set > 1;
-	@$i = grep !(!$_->{level_set} && have(\%dontuse, $_->{word})), @$i;
-	foreach (@$i) {
-	    next if $_->{level_set};
-	    my $l = lookup_variant $_->{word};
-	    if (defined $l) {
-		set_level $_, $l;
-		$_->{word} =~ tr/~<//d;
-	    }
-	}
-	
-	&$update_state;
+        next if @$i == 0;
+        my $num_not_set;
+        my $update_state = sub () {
+            $num_not_set = 0;
+            foreach (@$i) {$num_not_set++ unless $_->{level_set}}
+        };
+
+        &$update_state;
         next unless $num_not_set > 1;
-	foreach (@$i) {set_level $_, 1 if !$_->{level_set} && $_->{word} =~ /~~/}
-	
-	&$update_state; 
-	next unless $num_not_set > 1;
-	foreach (@$i) {set_level $_, 1 if !$_->{level_set} && $_->{word} =~ /~/}
-	
-	&$update_state; 
-	next unless $num_not_set > 1;
-	foreach (@$i) {set_level $_, 1 if !$_->{level_set} && $_->{word} =~ /</}
+        @$i = grep !(!$_->{level_set} && have(\%dontuse, $_->{word})), @$i;
+        foreach (@$i) {
+            next if $_->{level_set};
+            my $l = lookup_variant $_->{word};
+            if (defined $l) {
+                set_level $_, $l;
+                $_->{word} =~ tr/~<//d;
+            }
+        }
+
+        &$update_state;
+        next unless $num_not_set > 1;
+        foreach (@$i) {set_level $_, 1 if !$_->{level_set} && $_->{word} =~ /~~/}
+
+        &$update_state;
+        next unless $num_not_set > 1;
+        foreach (@$i) {set_level $_, 1 if !$_->{level_set} && $_->{word} =~ /~/}
+
+        &$update_state;
+        next unless $num_not_set > 1;
+        foreach (@$i) {set_level $_, 1 if !$_->{level_set} && $_->{word} =~ /</}
     }
     @$in = (@in0,@in1);
 
@@ -443,75 +443,75 @@ sub separate0 ($$) # $in $order_num
     my (@var)         = (0,0);
     my (@num_not_set) = (0,0);
     foreach (@$in) {
-	if (low_variant $_->{level}) {$lowvar[$_->{order} - $order_num]++}
-	else                         {$   var[$_->{order} - $order_num]++}
-	if (!$_->{level_set})   {$num_not_set[$_->{order} - $order_num]++}
+        if (low_variant $_->{level}) {$lowvar[$_->{order} - $order_num]++}
+        else                         {$   var[$_->{order} - $order_num]++}
+        if (!$_->{level_set})   {$num_not_set[$_->{order} - $order_num]++}
     }
- 
+
     # possibly correct invalid states if some words don't have there level set yet
 
-    if ($lowvar[0] == 0 && $num_not_set[0] != 0) 
+    if ($lowvar[0] == 0 && $num_not_set[0] != 0)
     {
-	$var[0] = 0;
-	foreach (@$in) {
-	    set_level $_, 0 if $_->{order} == $order_num && !$_->{level_set};
-	    $var[0]++       if $_->{order} == $order_num && $_->{level_set};
-	}
-	$lowvar[0] = 1;
+        $var[0] = 0;
+        foreach (@$in) {
+            set_level $_, 0 if $_->{order} == $order_num && !$_->{level_set};
+            $var[0]++       if $_->{order} == $order_num && $_->{level_set};
+        }
+        $lowvar[0] = 1;
     }
 
-    if ($lowvar[1] == 0 && $num_not_set[1] != 0) 
+    if ($lowvar[1] == 0 && $num_not_set[1] != 0)
     {
-	$var[1] = 0;
-	foreach (@$in) {
-	    set_level $_, 0 if $_->{order} != $order_num && !$_->{level_set};
-	    $var[1]++       if $_->{order} == $order_num && $_->{level_set};
-	}
-	$lowvar[1] = 1;
+        $var[1] = 0;
+        foreach (@$in) {
+            set_level $_, 0 if $_->{order} != $order_num && !$_->{level_set};
+            $var[1]++       if $_->{order} == $order_num && $_->{level_set};
+        }
+        $lowvar[1] = 1;
     }
 
     # Make final adjustments to correct invalid states
 
-    if ($lowvar[0] != 0 && $lowvar[1] == 0 && $var[1] != 0) # 9 11 -> 13 15 
+    if ($lowvar[0] != 0 && $lowvar[1] == 0 && $var[1] != 0) # 9 11 -> 13 15
     {
-	my @in0 = copy_infl_list 
-	  [grep {$_->{order} == $order_num && low_variant $_->{level}} @$in];
-	foreach (@in0) {$_->{order} = $order_num + 1};
-	push @$in, @in0;
-	$lowvar[1] = 1;
+        my @in0 = copy_infl_list
+          [grep {$_->{order} == $order_num && low_variant $_->{level}} @$in];
+        foreach (@in0) {$_->{order} = $order_num + 1};
+        push @$in, @in0;
+        $lowvar[1] = 1;
     }
 
     # invalid cases left: 2 4 6 8 10 12 14
     if ($lowvar[1] == 0 && $var[1] != 0) # 8 10 -> 4 6
     {
-	foreach (@$in) 
+        foreach (@$in)
         {
-	    if ($_->{order} != $order_num) 
-	    {
-		$_->{level} = 0;
-	    }
-	}
-	$lowvar[1] = 1; $var[1] = 0;
+            if ($_->{order} != $order_num)
+            {
+                $_->{level} = 0;
+            }
+        }
+        $lowvar[1] = 1; $var[1] = 0;
     }
     # invalid cases left: 2 4 6 12 14
     if ($lowvar[0] == 0 && $var[0] != 0) # 2 6 14 -> 1 5 13
     {
-	foreach (@$in)
+        foreach (@$in)
         {
-	    if ($_->{order} == $order_num)
-	    {
-		$_->{level} = 0;
-	    }
-	}
-	$lowvar[0] = 1; $var[0] = 0;
+            if ($_->{order} == $order_num)
+            {
+                $_->{level} = 0;
+            }
+        }
+        $lowvar[0] = 1; $var[0] = 0;
     }
     # invalid cases left: 4 12
     if ($lowvar[0] == 0 && $var[0] == 0) # 4 12 -> 1 3
     {
-	foreach (@$in) 
-	{
-	    $_->{order} = $order_num;
-	}
+        foreach (@$in)
+        {
+            $_->{order} = $order_num;
+        }
     }
     # no invalid cases left
 }
@@ -526,40 +526,40 @@ sub separate ($$;$) # $in $order_num ; $notin
 
     if (@$in == 0) {
 
-	$in = [copy_infl_list $_[0]];
-	foreach (@$notin) {if (ref $_) 
-			     {$_->{word}.='?'} 
-			   else 
-			     {$_.='?'} 
-			   push @$in, $_}
-	separate0 $in,$order_num;
+        $in = [copy_infl_list $_[0]];
+        foreach (@$notin) {if (ref $_)
+                             {$_->{word}.='?'}
+                           else
+                             {$_.='?'}
+                           push @$in, $_}
+        separate0 $in,$order_num;
 
     } else {
 
-	$inflections_c++ if @$in != 0;
+        $inflections_c++ if @$in != 0;
 
     }
 
     map {$_->{word} =~ y/~<//d if $_->{level} < 1; $_->{word} =~ s/~+/~/;}  @$in;
-    
+
     @$in = sort compare_infl_list @$in;
 
     my %already_in;
     my $prev_order = -1;
     @$in = grep {%already_in = () if $_->{order} != $prev_order;
-		 my $w = $_->{word};
-		 strip $w;
-		 $w .= ":$_->{expl}" unless $_->{expl} eq '';
-		 my $s=exists $already_in{$w}; 
-		 $already_in{$w} = 1;
-		 $prev_order = $_->{order};
-		 !$s}                                @$in;
+                 my $w = $_->{word};
+                 strip $w;
+                 $w .= ":$_->{expl}" unless $_->{expl} eq '';
+                 my $s=exists $already_in{$w};
+                 $already_in{$w} = 1;
+                 $prev_order = $_->{order};
+                 !$s}                                @$in;
 
     my (@in0,@in1);
-    foreach (@$in) 
+    foreach (@$in)
     {
-	push @in0,$_ if $_->{order} == $order_num;
-	push @in1,$_ if $_->{order} != $order_num;
+        push @in0,$_ if $_->{order} == $order_num;
+        push @in1,$_ if $_->{order} != $order_num;
     }
     $in = \@in0 if infl_list_eq_no_order @in0,@in1;
 
@@ -572,8 +572,8 @@ sub try ($$)
     my(@res,@in,@notin);
     @res = &$fun;
     foreach my $a (@res) {
-	if    (have \%word, (ref $a ? $a->{word} : $a)) {push @in, $a} 
-	else                                            {push @notin, $a}
+        if    (have \%word, (ref $a ? $a->{word} : $a)) {push @in, $a}
+        else                                            {push @notin, $a}
     }
     separate \@in,$order_num,\@notin ;
 }
@@ -586,22 +586,22 @@ sub combine_inflections ($)
     my $str = ' ';
 
     foreach my $i (0 .. $#inflections) {
-	my ($cur)  = $inflections[$i];
-	my ($next) = $inflections[$i+1];
-	
-	$cur->{word} =~ y/!//d   if $cur->{level} < 1 && $pos !~ /\?$/;
+        my ($cur)  = $inflections[$i];
+        my ($next) = $inflections[$i+1];
 
-	$str .= $cur->{word};
-	$str .= " $cur->{level}" if $cur->{level} != 0;
-	$str .= " $cur->{expl}" if $cur->{expl} ne '';
+        $cur->{word} =~ y/!//d   if $cur->{level} < 1 && $pos !~ /\?$/;
 
-	if (defined $next) {
-	    if ($cur->{order} != $next->{order}) {
-		$str .= " | ";
-	    } else {
-		$str .= ", ";
-	    }
-	}
+        $str .= $cur->{word};
+        $str .= " $cur->{level}" if $cur->{level} != 0;
+        $str .= " $cur->{expl}" if $cur->{expl} ne '';
+
+        if (defined $next) {
+            if ($cur->{order} != $next->{order}) {
+                $str .= " | ";
+            } else {
+                $str .= ", ";
+            }
+        }
     }
 
     return $str;
@@ -628,23 +628,23 @@ sub proc_infl_str ($$)
     my @l;
     my $i = 0;
     foreach (split / *\| */, $info) {
-	foreach (split / *, */) {
-	    my ($word, @extra) = split / +/;
-	    push @l, {word  => $word,
-		      level => 0,
-		      expl  => '',
-		      order => $i};
-	    foreach (@extra) {
-		if (/^[0-9.]+$/) {
-		    $l[$#l]->{level} = $_;
-		} elsif (/^\{.*\}$/) {
-		    $l[$#l]->{expl} = $_;
-		} else {
-		    die "Bad Line: $line"
-		}
-	    }
-	}
-	$i++;
+        foreach (split / *, */) {
+            my ($word, @extra) = split / +/;
+            push @l, {word  => $word,
+                      level => 0,
+                      expl  => '',
+                      order => $i};
+            foreach (@extra) {
+                if (/^[0-9.]+$/) {
+                    $l[$#l]->{level} = $_;
+                } elsif (/^\{.*\}$/) {
+                    $l[$#l]->{expl} = $_;
+                } else {
+                    die "Bad Line: $line"
+                }
+            }
+        }
+        $i++;
     }
     @inflections = @l;
     return @l;
@@ -658,7 +658,7 @@ open F, $filter_file or die "Unable to open $filter_file";
 while (<F>) { chop; $word{$_} = ''; }
 
 open F, $pos_file;
-while (<F>) { 
+while (<F>) {
     chop;
     next if $_ eq '';
     my ($word,$POSes) = /^(.+)\t(.+)$/ or die "$pos_file: Bad Line: $_";
@@ -667,7 +667,7 @@ while (<F>) {
 }
 
 open F, $variant_file or die;
-while (<F>) { 
+while (<F>) {
     chop;
     next if $_ eq '';
     my ($word, $level) = split / /;
@@ -678,20 +678,20 @@ while (<F>) {
 open F, $irregular_file or die;
 while (<F>) {
     next if $_ eq '\n';
-    my ($word, $pos, $info) 
+    my ($word, $pos, $info)
       = /^([^ ]+) ([^ ]+): (.+)\n/ or die "Bad Line: $_";
     my $line = $_;
     if ($pos =~ /^[A-Z]/) {
         die if exists $special{"$word $pos"};
         $special{"$word $pos"} = $line;
     } else {
-	$special{"$word $pos"} = [proc_infl_str $line, $info];
+        $special{"$word $pos"} = [proc_infl_str $line, $info];
     }
 }
 
 open F, $dontuse_file or die;
-while (<F>) { s/\r?\n//; $dontuse{$_} = 1; 
-	      print STDERR "Warning: \"$_\" in both dontuse and variant.\n" if delete $variant{$_}; }
+while (<F>) { s/\r?\n//; $dontuse{$_} = 1;
+              print STDERR "Warning: \"$_\" in both dontuse and variant.\n" if delete $variant{$_}; }
 
 open F, $prefix_file or die;
 while (<F>) { s/\r?\n//; $prefix{$_} = 1; }
@@ -700,29 +700,29 @@ open F, $suffix_file or die;
 while (<F>) { s/\r?\n//; $suffix{$_} = 1; }
 
 
-sub try_V () 
+sub try_V ()
 {
     return if ($WITH_POS_ONLY && !/[Vti]/);
     $is_verb = 0;
     if (exists $special{"$word V"}) {
-	push @LINES, $special{"$word V"};
-	$is_verb = 1;
+        push @LINES, $special{"$word V"};
+        $is_verb = 1;
     } else {
-	$inflections_c = 0; @inflections = ();
-	try(\&ed,          0);
-	try(\&ing,         2);
-	try(\&plural_verb, 3);
-	$is_verb = /[Vti]/;
-	if ($inflections_c == 3) {
-	    if ($is_verb) {
-		output 'V';
-	    } elsif (length $word > 2 || $word =~ /^[A-Z]{2,}$/) {
-		output 'V?';
-		$is_verb = 1;
-	    }
-	} elsif ($is_verb) {
-	    output_notin 'V';
-	}
+        $inflections_c = 0; @inflections = ();
+        try(\&ed,          0);
+        try(\&ing,         2);
+        try(\&plural_verb, 3);
+        $is_verb = /[Vti]/;
+        if ($inflections_c == 3) {
+            if ($is_verb) {
+                output 'V';
+            } elsif (length $word > 2 || $word =~ /^[A-Z]{2,}$/) {
+                output 'V?';
+                $is_verb = 1;
+            }
+        } elsif ($is_verb) {
+            output_notin 'V';
+        }
     }
 }
 
@@ -731,13 +731,13 @@ sub try_N () {
     $inflections_c = 0; @inflections = ();
     try(\&plural_noun,0);
     if ($inflections_c == 1) {
-	if (/N/) {
-	    output 'N';
-	} elsif (!$is_verb && (length $word > 2 || $word =~ /^[A-Z]{2,}$/)) {
-	    output 'N?';
-	}
+        if (/N/) {
+            output 'N';
+        } elsif (!$is_verb && (length $word > 2 || $word =~ /^[A-Z]{2,}$/)) {
+            output 'N?';
+        }
     } elsif (/N/) {
-	output_notin 'N';
+        output_notin 'N';
     }
 }
 
@@ -745,22 +745,22 @@ sub try_A () {
     return if ($WITH_POS_ONLY && !/[Av]/);
     $inflections_c = 0; @inflections = ();
     if (exists $special{"$word A"}) {
-	
-	push @LINES, $special{"$word A"};
+
+        push @LINES, $special{"$word A"};
 
     } else {
 
-	try(\&er,  0);
-	try(\&est, 1);
-	if ($inflections_c == 2) {
-	    if (/[Av]/) {
-		output 'A';
-	    } elsif (length $word > 2 || $word =~ /^[A-Z]{2,}$/) {
-		output 'A?';
-	    }
-	} elsif (/[Av]/) {
-	    output_notin 'A';
-	}
+        try(\&er,  0);
+        try(\&est, 1);
+        if ($inflections_c == 2) {
+            if (/[Av]/) {
+                output 'A';
+            } elsif (length $word > 2 || $word =~ /^[A-Z]{2,}$/) {
+                output 'A?';
+            }
+        } elsif (/[Av]/) {
+            output_notin 'A';
+        }
 
     }
 }

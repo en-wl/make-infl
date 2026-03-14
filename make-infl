@@ -1,9 +1,8 @@
-#!/usr/bin/perl -w
+#!/usr/bin/perl
 
-# Make-infl Version .50 beta 
-# by Kevin Atkinson <kevina@users.sourceforge.net> 
+# Make-infl Version XXXX
 #
-# Copyright 2000 by Kevin Atkisnon 
+# Copyright 2000,2026 by Kevin Atkisnon
 #
 # Permission to use, copy, modify, distribute and sell this script,
 # and the results produces from it is hereby granted without fee,
@@ -13,13 +12,7 @@
 # about the suitability of this array for any purpose. It is provided
 # "as is" without express or implied warranty.
 
-# Uncomment these lines to greatly reduce memory usage but at a 
-# serious cost (The script will take over 3 times as long to run)
-#use DB_File;
-#$HASH = new DB_File::HASHINFO;
-#$HASH->{cachesize} = 16*1024**2;
-#tie %word,  'DB_File', undef, O_CREAT|O_RDWR, 0666, $HASH;
-
+use warnings;
 use strict;
 use Data::Dumper;
 
@@ -38,26 +31,7 @@ use vars qw($pos_file $filter_file
 
 #$WITH_POS_ONLY = 1;
 
-# default mode
-$pos_file       = "/dev/null";
-# others defined via command line
-
-# legacy mode
-#$pos_file       = "pos.txt";
-#$filter_file    = "all.lst";
-#$out_file       = "infl.txt";
-
-# test mode
-#$pos_file        = "pos.tmp";
-#$filter_file     = "temp.lst";
-#$out_file        = "infl-temp.txt";
-
-#$filter_file    = "almost-all.lst";
-#$pos_file       = "../pos/part-of-speech.txt";
-
-# jargon file
-#$pos_file       = "/home/kevina/jargon-4.2.0/html/entry/pos.txt";
-#$out_file       = "/home/kevina/jargon-4.2.0/html/entry/infl.txt";
+$pos_file = "/dev/null";
 
 $filter_file = $ARGV[0] if defined $ARGV[0];
 $out_file    = $ARGV[1] if defined $ARGV[1];

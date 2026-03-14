@@ -26,11 +26,14 @@ if (@ARGV == 0) {
 print "file=$FILE; dir=$DIR\n";
 
 my %MAP = (
-    N => [undef, ['ns']],
-    V => [undef, 
-          ['vd'], 
-          ['vd', 'ms'], 
-          ['vd', 'vg', 'ms'], 
+    N => [undef,
+          ['ns'],
+          ['ns', 'np'],
+          ['ns', 'np', 'nsp']],
+    V => [undef,
+          ['vd'],
+          ['vd', 'ms'],
+          ['vd', 'vg', 'ms'],
           ['vd', 'vn', 'vg', 'ms'],
           ['vd', 'vg', 'ms', 'vs2', 'vs3'], # wit
           undef,
@@ -61,12 +64,13 @@ while (<F>) {
     my @d = split / \| /, $d;
     my $dn = @d + 0;
     my $map = $MAP{$pos}[$dn];
-    next unless defined $map;
+    die "Bad line: $_" unless defined $map;
     my %by_note;
     my $i = 0;
     foreach (@d) {
         my @d2 = split /[,] /;
         foreach (@d2) {
+            next if $_ eq '-';
             my $note = '';
             if (s/ (\{.+?\})$//) {
                 $note = $1;
@@ -84,7 +88,7 @@ while (<F>) {
             my $group = $by_note{$note}[$i];
             $group = $by_note{''}[$i] unless defined $group;
             foreach (@$group) {
-                my ($word, $confidence, $nis, $variant_level) = /^([\w\'-\.]+)([<~!]?<?)(\??)( [\d\.]+)?$/ 
+                my ($word, $confidence, $nis, $variant_level) = /^([\w\'-\.]+)([<~!]?<?)(\??)( [\d\.]+)?$/
                     or die "Bad Entry: $_\n";
                 $word =~ tr/_/ /;
                 if (defined $variant_level) {

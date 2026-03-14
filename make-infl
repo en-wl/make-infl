@@ -33,7 +33,8 @@ use vars qw($pos_file $filter_file
             $variant_new_file
             $out_file $notin_file
             $WITH_POS_ONLY
-            $con $vol $y_end $vol_con);
+            $con $vol $y_end $vol_con
+            %word_entries);
 
 #$WITH_POS_ONLY = 1;
 
@@ -594,28 +595,39 @@ sub try ($$)
 sub combine_inflections ($)
 # combines the inflection info into a single string
 {
-    my $pos = $_[0];
+    my ($pos) = @_;
+    my $guess = $pos =~ /\?$/;
 
     my $str = ' ';
+    my $slot_has_output = 0;
+    my $prev_order = $inflections[0]->{order} if @inflections;
 
     foreach my $i (0 .. $#inflections) {
         my ($cur)  = $inflections[$i];
         my ($next) = $inflections[$i+1];
 
-        $cur->{word} =~ y/!//d   if $cur->{level} < 1 && $pos !~ /\?$/;
+        # Handle order transitions
+        if ($cur->{order} != $prev_order) {
+            $str .= '-' unless $slot_has_output;
+            $str .= " | ";
+            $slot_has_output = 0;
+            $prev_order = $cur->{order};
+        }
+
+        # When POS is guessed, suppress guessed inflection forms
+        next if $guess && $cur->{word} =~ /\?/;
+
+        $cur->{word} =~ y/!//d   if $cur->{level} < 1 && !$guess;
+
+        $str .= ", " if $slot_has_output;
+        $slot_has_output = 1;
 
         $str .= $cur->{word};
         $str .= " $cur->{level}" if $cur->{level} != 0;
         $str .= " $cur->{expl}" if $cur->{expl} ne '';
-
-        if (defined $next) {
-            if ($cur->{order} != $next->{order}) {
-                $str .= " | ";
-            } else {
-                $str .= ", ";
-            }
-        }
     }
+
+    $str .= '-' unless $slot_has_output;
 
     return $str;
 }
@@ -623,7 +635,7 @@ sub combine_inflections ($)
 sub output ($)
 #uses globule variables $word, @inflections
 {
-    my($pos) = @_;
+    my ($pos) = @_;
 
     push @LINES, "$word $pos:" . combine_inflections($pos) . "\n";
 }
@@ -743,10 +755,37 @@ sub try_N () {
     return if ($WITH_POS_ONLY && !/N/);
     $inflections_c = 0; @inflections = ();
     try(\&plural_noun,0);
-    if ($inflections_c == 1) {
+
+    # Singular possessive (order 1): word's
+    my $has_possessive = 0;
+    my $poss = "$word\'s";
+    if (have \%word, $poss) {
+        push @inflections, {word => $poss, level => 0, expl => '', order => 1};
+        $has_possessive = 1;
+    }
+
+    # Plural possessive (order 2): based on each plural found
+    foreach my $infl (@inflections) {
+        next unless $infl->{order} == 0;
+        my $pl = $infl->{word};
+        strip $pl;
+        my $pl_poss = $pl =~ /s$/ ? "$pl\'" : "$pl\'s";
+        if (have \%word, $pl_poss) {
+            if (!$has_possessive) {
+                push @inflections, {word => '-', level => 0, expl => '', order => 1};
+                $has_possessive = 1;
+            }
+
+            push @inflections, {word => $pl_poss, level => $infl->{level},
+                                expl => $infl->{expl}, order => 2};
+        }
+    }
+
+    my $can_guess = length $word > 2 || $word =~ /^[A-Z]{2,}$/;
+    if ($inflections_c == 1 || $has_possessive) {
         if (/N/) {
             output 'N';
-        } elsif (!$is_verb && (length $word > 2 || $word =~ /^[A-Z]{2,}$/)) {
+        } elsif ($has_possessive || $can_guess) {
             output 'N?';
         }
     } elsif (/N/) {
@@ -784,13 +823,14 @@ sub try_A () {
 
 while (($word, $_) = each %word)
 {
+    next if $word =~ /'/;
     try_V;
     try_N;
     try_A;
 }
 
 #
-# Recovery Pass
+# Recovery pass
 #
 
 %word = ();
@@ -819,6 +859,38 @@ foreach (@NOTIN) {
     }
     push @LINES, $_;
 }
+
+#
+# Redundancy filtering
+#
+
+foreach (@LINES) {
+    my ($base)     = /^([^ ]+)/;
+    my ($infl_str) = /: (.+)$/;
+    $word_entries{$base}{$_} = 1;
+    foreach my $tok (split /[ ,|]+/, $infl_str) {
+        my ($w) = $tok =~ /^([\p{L}']+)/;
+        next if !$w || $w eq '-';
+        $word_entries{$w}{$_} = 1;
+    }
+}
+
+sub is_redundant_guess {
+    # the line shold be in $_
+    my ($base, $pos, $infl_str) = /^([^ ]+) ([^ :]+): (.+)$/;
+    return 0 unless $pos =~ /\?$/;
+    my $line = $_;
+    my @derived = map { /^([\p{L}']+)/ ? $1 : () } split /[ ,|]+/, $infl_str;
+    for my $cand (grep { $_ ne $line } keys %{$word_entries{$base}}) {
+        my ($cand_infl) = $cand =~ /: (.+)$/;
+        my %cand_derived = map { /^([\p{L}']+)/ ? ($1 => 1) : () }
+                           split /[ ,|]+/, $cand_infl;
+        return 1 if all { exists $cand_derived{$_} } @derived;
+    }
+    return 0;
+}
+
+@LINES = grep { !is_redundant_guess() } @LINES;
 
 #
 # Write output files

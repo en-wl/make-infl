@@ -27,7 +27,7 @@
 
 ### Phase 2: Generate inflections
 
-Iterates over every word in `%word` and attempts three inflection types:
+Iterates over every word in `%word` (skipping words containing `'`) and attempts three inflection types. Results are accumulated in-memory in `@LINES` (successful entries) and `@NOTIN` (entries where not all inflections were found):
 
 #### `try_V` — Verb inflections
 Generates three forms and validates each against `%word`:
@@ -40,10 +40,12 @@ If all 3 forms are found in the word list (`$inflections_c == 3`):
 - Otherwise if word is long enough → output as `V?` (guessed verb)
 
 #### `try_N` — Noun inflections
-Generates one form:
-- **Plural** (`plural_noun()`) — order 0
+Generates up to three forms:
+- **Plural** (`plural_noun()`) — order 0, validated via `try()`
+- **Singular possessive** — order 1, checked directly against `%word` (e.g., `cat's`)
+- **Plural possessive** — order 2, derived from found plurals and checked against `%word` (e.g., `cats'` for s-ending plurals, `children's` otherwise)
 
-If the plural is found in the word list → output as `N` or `N?`.
+If the plural is found in the word list (`$inflections_c == 1`) or any possessive form is found → output as `N` or `N?`.
 
 #### `try_A` — Adjective/adverb inflections
 Generates two forms:
@@ -54,13 +56,18 @@ If both are found → output as `A` or `A?`.
 
 ### Phase 3: Recovery pass
 
-After the initial pass, the script re-reads both `infl.txt` and `infl.txt-notin` (words whose inflections weren't all found). It then promotes some `-notin` entries back into the main output if:
-- The base word isn't already present as an inflected form of another word
+After the generation pass, the script iterates over `@NOTIN` (words whose inflections weren't all found in the word list) and promotes some entries back into `@LINES` if:
+- The base word isn't already present as an inflected form of another word (checked against a `%word` hash rebuilt from `@LINES` and `@NOTIN`)
 - For adjectives: the word has at most 2 vowel groups (filtering out long words unlikely to be adjectives)
 
-### Phase 4: Write updated variant file
+### Phase 4: Redundancy filtering
 
-Outputs `variant.new` — the variant file with redundant entries removed (detected during processing via `lookup_variant`).
+Builds a `%word_entries` index mapping each base word and inflected form to the output lines that contain it. Then filters `@LINES` to remove guessed entries (POS ending with `?`) whose inflected forms are entirely covered by another entry for the same base word. This prevents, e.g., a `V?` guess from appearing when the same forms are already accounted for by an `N` entry.
+
+### Phase 5: Write output files
+
+- Sorts and writes `@LINES` to the output file and `@NOTIN` to the `-notin` file.
+- Outputs `variant.new` — the variant file with redundant entries removed (detected during processing via `lookup_variant`).
 
 ## Inflection Generation Rules
 
@@ -109,3 +116,5 @@ word POS: form1, form2 1 | form3 | form4
 ```
 
 Where `|` separates inflection slots (e.g., past | past participle | -ing | -s for verbs), `,` separates alternatives within a slot, and the number after a form is its variant level (0 = preferred, omitted; 1 = less preferred; 2 = rare/archaic).
+
+When the POS is guessed (ends with `?`), `combine_inflections` suppresses any inflection forms tagged with `?` (forms not found in the word list). If suppression empties an intermediate slot, `-` is outputted for that slot.

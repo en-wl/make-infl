@@ -62,10 +62,11 @@ $vol_con   = "([$con][$vol])([bdfghjklmnpqrstvz])\$";
 # Global variables
 #
 
-use vars qw(%word %special %notin %variant %dontuse 
+use vars qw(%word %special %notin %variant %dontuse
 	    %prefix %suffix %equal_variant
             $word $inflections_c @inflections
-            $is_verb);
+            $is_verb
+            @LINES @NOTIN);
 
 use vars qw(@a);
 
@@ -611,14 +612,14 @@ sub output ($)
 {
     my($pos) = @_;
 
-    print OUT "$word $pos:",combine_inflections($pos),"\n";
+    push @LINES, "$word $pos:" . combine_inflections($pos) . "\n";
 }
 
 sub output_notin ($)
 {
     my ($pos) = @_;
 
-    print NOTIN "$word $pos:",combine_inflections($pos),"\n";
+    push @NOTIN, "$word $pos:" . combine_inflections($pos) . "\n";
 }
 
 sub proc_infl_str ($$)
@@ -681,7 +682,8 @@ while (<F>) {
       = /^([^ ]+) ([^ ]+): (.+)\n/ or die "Bad Line: $_";
     my $line = $_;
     if ($pos =~ /^[A-Z]/) {
-	$special{"$word $pos"} .= $line;
+        die if exists $special{"$word $pos"};
+        $special{"$word $pos"} = $line;
     } else {
 	$special{"$word $pos"} = [proc_infl_str $line, $info];
     }
@@ -697,16 +699,13 @@ while (<F>) { s/\r?\n//; $prefix{$_} = 1; }
 open F, $suffix_file or die;
 while (<F>) { s/\r?\n//; $suffix{$_} = 1; }
 
-open OUT, ">$out_file";
-open NOTIN, ">$notin_file";
 
 sub try_V () 
 {
     return if ($WITH_POS_ONLY && !/[Vti]/);
     $is_verb = 0;
-    if (exists $special{"$word V"})
-    {
-	print OUT $special{"$word V"};
+    if (exists $special{"$word V"}) {
+	push @LINES, $special{"$word V"};
 	$is_verb = 1;
     } else {
 	$inflections_c = 0; @inflections = ();
@@ -747,7 +746,7 @@ sub try_A () {
     $inflections_c = 0; @inflections = ();
     if (exists $special{"$word A"}) {
 	
-	print OUT $special{"$word A"};
+	push @LINES, $special{"$word A"};
 
     } else {
 
@@ -777,46 +776,49 @@ while (($word, $_) = each %word)
     try_A;
 }
 
-close OUT;
-close NOTIN;
-
 #
 # Recovery Pass
 #
 
-open IN, $out_file;
-
 %word = ();
 
-while (<IN>) {
+foreach (@LINES) {
     my ($ws) = /: (.+)$/ or die "$out_file: Bad Line: $_";
     foreach my $w (split / *[,|] */, $ws) {($word{$w}) = /^([A-Za-z\']+)/}
 }
 
-open IN, $notin_file;
-
-while (<IN>) {
-    my ($ws) = /: (.+)$/ or die "$out_file: Bad Line: $_";
+foreach (@NOTIN) {
+    my ($ws) = /: (.+)$/ or die "$notin_file: Bad Line: $_";
     foreach my $w (split / *[,|] */, $ws) {($word{$w}) = /^([A-Za-z\']+)/}
 }
-
-open IN , $notin_file;
-open OUT, ">>$out_file";
 
 use vars qw($prev);
-while (<IN>) {
+foreach (@NOTIN) {
     my ($p);
     ($word,$p) = /^([^ ]+) (.): .+$/ or die "$notin_file:: Bad Line: $_";
     next if ($word =~ /\'/ || exists $word{$word});
     if ($p eq 'A') {
-	local $_ = $word;
-	s/e$//i;
-	my @vowls = split /[^aeiou]+/i;
-	shift @vowls if @vowls != 0 && $vowls[0] eq '';
-	next if @vowls > 2;
+        local $_ = $word;
+        s/e$//i;
+        my @vowls = split /[^aeiou]+/i;
+        shift @vowls if @vowls != 0 && $vowls[0] eq '';
+        next if @vowls > 2;
     }
-    print OUT $_;
+    push @LINES, $_;
 }
+
+#
+# Write output files
+
+@LINES = sort @LINES;
+open OUT, ">$out_file" or die "Cannot open $out_file: $!";
+print OUT @LINES;
+close OUT;
+
+@NOTIN = sort @NOTIN;
+open NOTIN, ">$notin_file" or die "Cannot open $notin_file: $!";
+print NOTIN @NOTIN;
+close NOTIN;
 
 #
 # Write updated variant file

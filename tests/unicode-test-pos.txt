@@ -1,0 +1,5 @@
+naïve	Av
+café	N
+résumé	N
+naïveté	A
+böb	Vti

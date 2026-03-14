@@ -1,0 +1,132 @@
+#!/bin/bash
+# test-unicode: verify UTF-8/Unicode support in make-infl
+#
+# Tests the following changes introduced for Unicode support:
+#
+#  1. \p{L} in pos_file filter  — non-ASCII words in the pos_file get their
+#     POS info loaded (e.g. "naïve Av" produces "A:" not guessed "A?:").
+#
+#  2. $vol expansion with Latin-1 accented vowels — words ending in
+#     consonant+accented-vowel+doubling-consonant trigger consonant-doubling
+#     (e.g. "böb" → "böbbed/böbbing" not "böbed/böbing").
+#
+#  3. Recovery-pass vowel counting — multi-syllable words with accented vowels
+#     are correctly suppressed from the output (e.g. "naïveté" with A POS has
+#     3 vowel clusters so it stays in .notin only, not promoted to main output).
+#
+#  4. No "Wide character" warnings on STDERR for any of the above.
+
+set -euo pipefail
+TESTDIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$TESTDIR/.."
+
+PASS=0
+FAIL=0
+
+check() {
+    local desc="$1" expected="$2" actual="$3"
+    if [ "$expected" = "$actual" ]; then
+        echo "  PASS: $desc"
+        PASS=$((PASS + 1))
+    else
+        echo "  FAIL: $desc"
+        echo "    expected: $expected"
+        echo "    actual:   $actual"
+        FAIL=$((FAIL + 1))
+    fi
+}
+
+check_absent() {
+    local desc="$1" pattern="$2" file="$3"
+    if grep -qF "$pattern" "$file" 2>/dev/null; then
+        echo "  FAIL: $desc (found unwanted '$pattern' in $file)"
+        FAIL=$((FAIL + 1))
+    else
+        echo "  PASS: $desc"
+        PASS=$((PASS + 1))
+    fi
+}
+
+OUTFILE=$(mktemp)
+NOTIN="${OUTFILE}-notin"
+ERRFILE=$(mktemp)
+trap 'rm -f "$OUTFILE" "$NOTIN" "$ERRFILE"' EXIT
+
+# ── Run 1: without pos_file (all POS guessed) ────────────────────────────────
+echo "Run 1: without pos_file (all POS guessed)"
+./make-infl "$TESTDIR/unicode-test-words.txt" "$OUTFILE" /dev/null 2>"$ERRFILE"
+
+check "no STDERR warnings (no pos_file)" "" "$(cat "$ERRFILE")"
+check "naïve A?  (guessed, no pos_file)" \
+      "naïve A?: naïver | naïvest" \
+      "$(grep '^naïve A' "$OUTFILE")"
+check "café N?   (guessed, no pos_file)" \
+      "café N?: cafés | café's | cafés'" \
+      "$(grep '^café ' "$OUTFILE")"
+check "résumé N? (guessed, no pos_file)" \
+      "résumé N?: résumés | résumé's | résumés'" \
+      "$(grep '^résumé ' "$OUTFILE")"
+
+# Test $vol expansion: böb ends in consonant(b) + accented-vowel(ö) + doubling-consonant(b)
+# With old $vol (ASCII only) the $vol_con pattern would NOT match, giving "böbed/böbing".
+# With new $vol the pattern matches and doubles the final consonant.
+check "böb V? — consonant doubled via expanded \$vol_con (böbbed, böbbing)" \
+      "böb V?: böbbed | böbbing | böbs" \
+      "$(grep '^böb V' "$OUTFILE")"
+
+# ── Run 2: with pos_file (Unicode words get their POS via \p{L} filter) ───────
+echo ""
+echo "Run 2: with pos_file (Unicode POS loaded via \\p{L} filter)"
+./make-infl "$TESTDIR/unicode-test-words.txt" "$OUTFILE" "$TESTDIR/unicode-test-pos.txt" 2>"$ERRFILE"
+
+check "no STDERR warnings (with pos_file)" "" "$(cat "$ERRFILE")"
+
+# \p{L} fix: these words have non-ASCII chars so the old [A-Za-z]+ filter
+# would have silently skipped them in the pos_file, leaving POS unknown.
+check "naïve A  (\p{L} fix: known A, not guessed A?)" \
+      "naïve A: naïver | naïvest" \
+      "$(grep '^naïve A' "$OUTFILE")"
+check "café N   (\p{L} fix: known N, not guessed N?)" \
+      "café N: cafés | café's | cafés'" \
+      "$(grep '^café ' "$OUTFILE")"
+check "résumé N (\p{L} fix: known N, not guessed N?)" \
+      "résumé N: résumés | résumé's | résumés'" \
+      "$(grep '^résumé ' "$OUTFILE")"
+check "böb V    (known V via pos_file)" \
+      "böb V: böbbed | böbbing | böbs" \
+      "$(grep '^böb V' "$OUTFILE")"
+
+# Recovery-pass vowel count fix: naïveté (POS=A, no er/est in filter) has 3
+# vowel clusters [aï, e, é] with new $vol counting — more than 2, so it is
+# correctly suppressed from the main output and left only in the .notin file.
+check_absent "naïveté absent from main output (recovery-pass vowel fix)" \
+             "naïveté" "$OUTFILE"
+check "naïveté in .notin with fallback inflections" \
+      "naïveté A: naïvetéer? | naïvetéest?" \
+      "$(grep '^naïveté' "$NOTIN")"
+
+# ── Full output diff ─────────────────────────────────────────────────────────
+echo ""
+echo "Run 2 full output diff against unicode-test-expected.txt:"
+if diff -u "$TESTDIR/unicode-test-expected.txt" "$OUTFILE"; then
+    echo "  PASS: main output matches expected"
+    PASS=$((PASS + 1))
+else
+    echo "  FAIL: main output differs from expected"
+    FAIL=$((FAIL + 1))
+fi
+
+echo ""
+echo "Run 2 .notin diff against unicode-test-expected-notin.txt:"
+if diff -u "$TESTDIR/unicode-test-expected-notin.txt" "$NOTIN"; then
+    echo "  PASS: .notin output matches expected"
+    PASS=$((PASS + 1))
+else
+    echo "  FAIL: .notin output differs from expected"
+    FAIL=$((FAIL + 1))
+fi
+
+# ── Summary ──────────────────────────────────────────────────────────────────
+echo ""
+echo "Results: $PASS passed, $FAIL failed"
+[ "$FAIL" -eq 0 ]

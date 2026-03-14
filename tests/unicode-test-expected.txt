@@ -1,0 +1,8 @@
+böb A?: böbber | böbbest
+böb N?: böbs | böb's | böbs'
+böb V: böbbed | böbbing | böbs
+café N: cafés | café's | cafés'
+naïve A: naïver | naïvest
+naïve N?: naïves | naïve's | naïves'
+naïve V?: naïved | naïving | naïves
+résumé N: résumés | résumé's | résumés'

@@ -14,6 +14,7 @@
 
 use warnings;
 use strict;
+use FindBin qw($Bin);
 use Data::Dumper;
 use List::Util qw(all);
 use utf8;
@@ -26,6 +27,7 @@ use open ':std', ':encoding(UTF-8)';
 
 use vars qw($pos_file $filter_file
             $variant_file
+            $write_helper_files
             $irregular_file $dontuse_file
             $prefix_file $suffix_file
             $variant_new_file
@@ -37,6 +39,12 @@ use vars qw($pos_file $filter_file
 
 $pos_file = "/dev/null";
 
+$write_helper_files = 0;
+if ($ARGV[0] eq '--write-helper-files') {
+    $write_helper_files = 1;
+    shift @ARGV;
+}
+
 $filter_file = $ARGV[0] if defined $ARGV[0];
 $out_file    = $ARGV[1] if defined $ARGV[1];
 $pos_file    = $ARGV[2] if defined $ARGV[2];
@@ -45,11 +53,12 @@ die "Missing filter_file (first arg).\n" unless defined $filter_file;
 die "Missing out_file (second arg).\n"   unless defined $out_file;
 die "Missing pos_file (third arg).\n"    unless defined $pos_file;
 
-$variant_file     = "variant";
-$irregular_file   = "irregular";
-$dontuse_file     = "dontuse";
-$prefix_file      = "prefixes";
-$suffix_file      = "suffixes";
+$variant_file     = "$Bin/variant";
+$irregular_file   = "$Bin/irregular";
+$dontuse_file     = "$Bin/dontuse";
+$prefix_file      = "$Bin/prefixes";
+$suffix_file      = "$Bin/suffixes";
+
 
 $variant_new_file = "variant.new";
 
@@ -820,19 +829,18 @@ open OUT, ">$out_file" or die "Cannot open $out_file: $!";
 print OUT @LINES;
 close OUT;
 
-@NOTIN = sort @NOTIN;
-open NOTIN, ">$notin_file" or die "Cannot open $notin_file: $!";
-print NOTIN @NOTIN;
-close NOTIN;
+if ($write_helper_files) {
 
-#
-# Write updated variant file
-#
+    @NOTIN = sort @NOTIN;
+    open NOTIN, ">$notin_file" or die "Cannot open $notin_file: $!";
+    print NOTIN @NOTIN;
+    close NOTIN;
 
-open OUT, ">$variant_new_file";
-foreach (sort keys %variant) {
-  print OUT "$_";
-  print OUT " $variant{$_}" unless $variant{$_} eq '2';
-  print OUT "\n";
+    open OUT, ">$variant_new_file";
+    foreach (sort keys %variant) {
+      print OUT "$_";
+      print OUT " $variant{$_}" unless $variant{$_} eq '2';
+      print OUT "\n";
+    }
+
 }
-

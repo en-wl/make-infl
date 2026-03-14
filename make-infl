@@ -15,6 +15,10 @@
 use warnings;
 use strict;
 use Data::Dumper;
+use List::Util qw(all);
+use utf8;
+use feature 'unicode_strings';
+use open ':std', ':encoding(UTF-8)';
 
 #
 # Global constants
@@ -53,7 +57,7 @@ $notin_file       = "$out_file-notin";
 
 
 $con = "bcdfghjklmnpqrstvwxyz";
-$vol = "aeiou";
+$vol = "aeiouàáâãäåæèéêëìíîïòóôõöøùúûü";
 
 $y_end     = "([$con])y\$";
 $vol_con   = "([$con][$vol])([bdfghjklmnpqrstvz])\$";
@@ -170,9 +174,9 @@ sub try_irregular_suffix ($)
         my ($pre,$suf,$ques) = @_;
         @if = ();
         foreach (@{$special{"$suf $p"}}) {push @if, {%$_} if $_->{expl} eq ''}
-        map {$_->{word} =~ s/^([A-Za-z])/$pre$1/} @if;
+        map {$_->{word} =~ s/^(\p{L})/$pre$1/} @if;
         if ($ques) {
-            foreach (@if) {$_->{word} =~ s/^([A-Za-z]+)/$1~~/}
+            foreach (@if) {$_->{word} =~ s/^(\p{L}+)/$1~~/}
         } else {
             foreach (@a) {die if ref $_; $_ .= '~';}
         }
@@ -662,7 +666,7 @@ while (<F>) {
     chop;
     next if $_ eq '';
     my ($word,$POSes) = /^(.+)\t(.+)$/ or die "$pos_file: Bad Line: $_";
-    next if $word !~ /^[A-Za-z]+$/;
+    next if $word !~ /^\p{L}+$/;
     $word{$word} .= $POSes;
 }
 
@@ -784,12 +788,12 @@ while (($word, $_) = each %word)
 
 foreach (@LINES) {
     my ($ws) = /: (.+)$/ or die "$out_file: Bad Line: $_";
-    foreach my $w (split / *[,|] */, $ws) {($word{$w}) = /^([A-Za-z\']+)/}
+    foreach my $w (split / *[,|] */, $ws) {($word{$w}) = /^([\p{L}\']+)/}
 }
 
 foreach (@NOTIN) {
     my ($ws) = /: (.+)$/ or die "$notin_file: Bad Line: $_";
-    foreach my $w (split / *[,|] */, $ws) {($word{$w}) = /^([A-Za-z\']+)/}
+    foreach my $w (split / *[,|] */, $ws) {($word{$w}) = /^([\p{L}\']+)/}
 }
 
 use vars qw($prev);
@@ -800,7 +804,7 @@ foreach (@NOTIN) {
     if ($p eq 'A') {
         local $_ = $word;
         s/e$//i;
-        my @vowls = split /[^aeiou]+/i;
+        my @vowls = split /[^$vol]+/i;
         shift @vowls if @vowls != 0 && $vowls[0] eq '';
         next if @vowls > 2;
     }
@@ -809,6 +813,7 @@ foreach (@NOTIN) {
 
 #
 # Write output files
+#
 
 @LINES = sort @LINES;
 open OUT, ">$out_file" or die "Cannot open $out_file: $!";

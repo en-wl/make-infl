@@ -675,6 +675,10 @@ sub proc_infl_str ($$)
     return @l;
 }
 
+#
+# Load data
+#
+
 open F, $filter_file or die "Unable to open $filter_file";
 while (<F>) { chop; $word{$_} = ''; }
 
@@ -788,6 +792,10 @@ sub try_A () {
     }
 }
 
+#
+# Generate inflections
+#
+
 while (($word, $_) = each %word)
 {
     try_V;
@@ -797,6 +805,10 @@ while (($word, $_) = each %word)
 
 close OUT;
 close NOTIN;
+
+#
+# Recovery Pass
+#
 
 open IN, $out_file;
 
@@ -831,6 +843,10 @@ while (<IN>) {
     }
     print OUT $_;
 }
+
+#
+# Write updated variant file
+#
 
 open OUT, ">$variant_new_file";
 foreach (sort keys %variant) {

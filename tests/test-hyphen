@@ -1,0 +1,68 @@
+#!/bin/bash
+# test-hyphen: verify that words with ASCII hyphens are handled correctly
+#
+# The bug: the redundancy filter used [\p{L}']+ to extract word tokens from
+# inflection strings, which stops at '-'.  For "pre-fill V?:", the derived
+# forms "pre-filled", "pre-filling", "pre-fills" were all extracted as "pre",
+# making every entry look like it covered every other entry and causing all
+# guessed entries for hyphenated words to be incorrectly removed.
+#
+# The fix: extend the pattern to [\p{L}'][\p{L}'-]* so hyphens within words
+# are included.
+
+set -euo pipefail
+TESTDIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$TESTDIR/.."
+
+PASS=0
+FAIL=0
+
+check() {
+    local desc="$1" expected="$2" actual="$3"
+    if [ "$expected" = "$actual" ]; then
+        echo "  PASS: $desc"
+        PASS=$((PASS + 1))
+    else
+        echo "  FAIL: $desc"
+        echo "    expected: $expected"
+        echo "    actual:   $actual"
+        FAIL=$((FAIL + 1))
+    fi
+}
+
+OUTFILE=$(mktemp)
+ERRFILE=$(mktemp)
+trap 'rm -f "$OUTFILE" "$ERRFILE"' EXIT
+
+./make-infl "$TESTDIR/hyphen-test-words.txt" "$OUTFILE" /dev/null 2>"$ERRFILE"
+
+check "no STDERR warnings" "" "$(cat "$ERRFILE")"
+
+# add-on: N? (only plural found; single entry so no redundancy issue)
+check "add-on N? (plural only)" \
+      "add-on N?: add-ons" \
+      "$(grep '^add-on ' "$OUTFILE")"
+
+# pre-fill: V? must survive redundancy filter (bug: was incorrectly removed)
+check "pre-fill V? (verb inflections not removed by redundancy filter)" \
+      "pre-fill V?: pre-filled | pre-filling | pre-fills" \
+      "$(grep '^pre-fill ' "$OUTFILE")"
+
+# court-martial: V? must survive redundancy filter
+check "court-martial V? (verb inflections not removed by redundancy filter)" \
+      "court-martial V?: court-martialed | court-martialing | court-martials" \
+      "$(grep '^court-martial ' "$OUTFILE")"
+
+echo ""
+echo "Full output diff against hyphen-test-expected.txt:"
+if diff -u "$TESTDIR/hyphen-test-expected.txt" "$OUTFILE"; then
+    echo "  PASS: output matches expected"
+    PASS=$((PASS + 1))
+else
+    echo "  FAIL: output differs from expected"
+    FAIL=$((FAIL + 1))
+fi
+
+echo ""
+echo "Results: $PASS passed, $FAIL failed"
+[ "$FAIL" -eq 0 ]

@@ -33,6 +33,7 @@ use vars qw($pos_file $filter_file
             $variant_new_file
             $out_file $notin_file
             $WITH_POS_ONLY
+            $word_regex
             $con $vol $y_end $vol_con
             %word_entries);
 
@@ -65,6 +66,8 @@ $variant_new_file = "variant.new";
 
 $notin_file       = "$out_file-notin";
 
+
+$word_regex = qr/[\p{L}'][\p{L}'-]*/;
 
 $con = "bcdfghjklmnpqrstvwxyz";
 $vol = "aeiouàáâãäåæèéêëìíîïòóôõöøùúûü";
@@ -837,12 +840,12 @@ while (($word, $_) = each %word)
 
 foreach (@LINES) {
     my ($ws) = /: (.+)$/ or die "$out_file: Bad Line: $_";
-    foreach my $w (split / *[,|] */, $ws) {($word{$w}) = /^([\p{L}\']+)/}
+    foreach my $w (split / *[,|] */, $ws) {($word{$w}) = /^($word_regex)/}
 }
 
 foreach (@NOTIN) {
     my ($ws) = /: (.+)$/ or die "$notin_file: Bad Line: $_";
-    foreach my $w (split / *[,|] */, $ws) {($word{$w}) = /^([\p{L}\']+)/}
+    foreach my $w (split / *[,|] */, $ws) {($word{$w}) = /^($word_regex)/}
 }
 
 use vars qw($prev);
@@ -869,7 +872,7 @@ foreach (@LINES) {
     my ($infl_str) = /: (.+)$/;
     $word_entries{$base}{$_} = 1;
     foreach my $tok (split /[ ,|]+/, $infl_str) {
-        my ($w) = $tok =~ /^([\p{L}']+)/;
+        my ($w) = $tok =~ /^($word_regex)/;
         next if !$w || $w eq '-';
         $word_entries{$w}{$_} = 1;
     }
@@ -880,10 +883,10 @@ sub is_redundant_guess {
     my ($base, $pos, $infl_str) = /^([^ ]+) ([^ :]+): (.+)$/;
     return 0 unless $pos =~ /\?$/;
     my $line = $_;
-    my @derived = map { /^([\p{L}']+)/ ? $1 : () } split /[ ,|]+/, $infl_str;
+    my @derived = map { /^($word_regex)/ ? $1 : () } split /[ ,|]+/, $infl_str;
     for my $cand (grep { $_ ne $line } keys %{$word_entries{$base}}) {
         my ($cand_infl) = $cand =~ /: (.+)$/;
-        my %cand_derived = map { /^([\p{L}']+)/ ? ($1 => 1) : () }
+        my %cand_derived = map { /^($word_regex)/ ? ($1 => 1) : () }
                            split /[ ,|]+/, $cand_infl;
         return 1 if all { exists $cand_derived{$_} } @derived;
     }

@@ -1,7 +1,5 @@
 #!/usr/bin/perl
 
-# Import AGID into database
-
 use strict;
 use warnings;
 
@@ -23,7 +21,7 @@ if (@ARGV == 0) {
     die "usage: $0 [<FILE> <DIR>]\n";
 }
 
-print "file=$FILE; dir=$DIR\n";
+# print "file=$FILE; dir=$DIR\n";
 
 my %MAP = (
     N => [undef,
@@ -32,26 +30,26 @@ my %MAP = (
           ['ns', 'np', 'nsp']],
     V => [undef,
           ['vd'],
-          ['vd', 'ms'],
-          ['vd', 'vg', 'ms'],
-          ['vd', 'vn', 'vg', 'ms'],
-          ['vd', 'vg', 'ms', 'vs2', 'vs3'], # wit
+          ['vd', 'vs'],
+          ['vd', 'vg', 'vs'],
+          ['vd', 'vn', 'vg', 'vs'],
+          ['vd', 'vg', 'vs', 'vs2', 'vs3'], # wit
           undef,
           undef,
-          ['vd', 'vd2', 'vn', 'vg', 'ms', 'vs2', 'vs3', 'vs4']], #be
+          ['vd', 'vd2', 'vn', 'vg', 'vs', 'vs2', 'vs3', 'vs4']], #be
     A => [undef, undef, ['a1', 'a2']]
 );
 my %POS_MAP = (
     N => 'n',
-    V => 'm',
+    V => 'v',
     A => 'a',
 );
 
 open F, $FILE or die;
-open LINE, ">$DIR/agid_line.tab" or die;
-open ENTRY, ">$DIR/agid_entry.tab" or die;
+open LINE, ">$DIR/infl_line.tab" or die;
+open ENTRY, ">$DIR/infl_entry.tab" or die;
 
-sub sql_bool ($) {$_[0] ? 't' : 'f'}
+sub sql_bool ($) {$_[0] ? '1' : '0'}
 
 my $dict = undef;
 

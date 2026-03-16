@@ -25,67 +25,55 @@ use open ':std', ':encoding(UTF-8)';
 # Global constants
 #
 
-use vars qw($pos_file $filter_file
-            $variant_file
-            $write_helper_files
-            $irregular_file $dontuse_file
-            $prefix_file $suffix_file
-            $variant_new_file
-            $out_file $notin_file
-            $WITH_POS_ONLY
-            $word_regex
-            $con $vol $y_end $vol_con
-            %word_entries);
-
+our $WITH_POS_ONLY;
 #$WITH_POS_ONLY = 1;
 
-$pos_file = "/dev/null";
+our $pos_file = "/dev/null";
 
-$write_helper_files = 0;
+our $write_helper_files = 0;
 if ($ARGV[0] eq '--write-helper-files') {
     $write_helper_files = 1;
     shift @ARGV;
 }
 
-$filter_file = $ARGV[0] if defined $ARGV[0];
-$out_file    = $ARGV[1] if defined $ARGV[1];
+our $filter_file; $filter_file = $ARGV[0] if defined $ARGV[0];
+our $out_file;    $out_file    = $ARGV[1] if defined $ARGV[1];
 $pos_file    = $ARGV[2] if defined $ARGV[2];
 
 die "Missing filter_file (first arg).\n" unless defined $filter_file;
 die "Missing out_file (second arg).\n"   unless defined $out_file;
 die "Missing pos_file (third arg).\n"    unless defined $pos_file;
 
-$variant_file     = "$Bin/variant";
-$irregular_file   = "$Bin/irregular";
-$dontuse_file     = "$Bin/dontuse";
-$prefix_file      = "$Bin/prefixes";
-$suffix_file      = "$Bin/suffixes";
+our $variant_file     = "$Bin/variant";
+our $irregular_file   = "$Bin/irregular";
+our $dontuse_file     = "$Bin/dontuse";
+our $prefix_file      = "$Bin/prefixes";
+our $suffix_file      = "$Bin/suffixes";
 
 
-$variant_new_file = "variant.new";
+our $variant_new_file = "variant.new";
 
-$notin_file       = "$out_file-notin";
+our $notin_file       = "$out_file-notin";
 
 
-$word_regex = qr/[\p{L}'][\p{L}'-]*/;
+our $word_regex = qr/[\p{L}'][\p{L}'-]*/;
 
-$con = "bcdfghjklmnpqrstvwxyz";
-$vol = "aeiouàáâãäåæèéêëìíîïòóôõöøùúûü";
+our $con = "bcdfghjklmnpqrstvwxyz";
+our $vol = "aeiouàáâãäåæèéêëìíîïòóôõöøùúûü";
 
-$y_end     = "([$con])y\$";
-$vol_con   = "([$con][$vol])([bdfghjklmnpqrstvz])\$";
+our $y_end     = "([$con])y\$";
+our $vol_con   = "([$con][$vol])([bdfghjklmnpqrstvz])\$";
 
 #
 # Global variables
 #
 
-use vars qw(%word %special %notin %variant %dontuse
-            %prefix %suffix %equal_variant
-            $word $inflections_c @inflections
-            $is_verb
-            @LINES @NOTIN);
-
-use vars qw(@a);
+our (%word, %special, %notin, %variant, %dontuse,
+     %prefix, %suffix, %equal_variant,
+     $word, $inflections_c, @inflections,
+     $is_verb,
+     @LINES, @NOTIN,
+     @a);
 
 #
 # Utility functions
@@ -848,7 +836,7 @@ foreach (@NOTIN) {
     foreach my $w (split / *[,|] */, $ws) {($word{$w}) = /^($word_regex)/}
 }
 
-use vars qw($prev);
+our $prev;
 foreach (@NOTIN) {
     my ($p);
     ($word,$p) = /^([^ ]+) (.): .+$/ or die "$notin_file:: Bad Line: $_";
@@ -867,6 +855,7 @@ foreach (@NOTIN) {
 # Redundancy filtering
 #
 
+our %word_entries;
 foreach (@LINES) {
     my ($base)     = /^([^ ]+)/;
     my ($infl_str) = /: (.+)$/;

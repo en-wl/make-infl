@@ -117,8 +117,8 @@ sub copy_infl_list_set_level($)
 #
 
 sub try_volcon2 ($)
-#NOTE: uses and modifies semi-global variable @a
 {
+    # uses global vars: $word @a %word
     local $_ = $word;
     if (/$vol_con$/i) {
         my $m = exists $word{"${_}e"} ? '!' : '';
@@ -141,6 +141,7 @@ sub try_volcon2 ($)
 
 sub compound_find ($$$)
 {
+    # uses global vars: %word %prefix %suffix
     my ($word,
         $have,    # a function with sig $, returns true if suffix exists
         $action)  # an action function with takes in 3 parameters: prefix,suffix,ques
@@ -168,6 +169,8 @@ sub compound_find ($$$)
 
 sub try_irregular_suffix ($)
 {
+    # uses global vars: $word %special @a
+    #     via fun call: %word %prefix %suffix
     my $p = $_[0];
     my @if;
     my $have = sub {exists $special{"$_[0] $p"}};
@@ -188,6 +191,8 @@ sub try_irregular_suffix ($)
 
 sub lookup_variant ($)
 {
+    # uses global vars: %variant
+    #     via fun call: %word %prefix %suffix
     my $word = $_[0];
     strip $word;
     my $level = $variant{$word};
@@ -214,8 +219,9 @@ sub lookup_variant ($)
 }
 
 
-sub plural ($)
-{
+sub plural ($) {
+    # uses global vars: $word %special %word @a
+    #     via fun call: %prefix %suffix
     local $_;
     $_ = $word;
     my $p = $_[0];
@@ -253,15 +259,21 @@ sub plural ($)
 }
 
 sub plural_noun () {
+    # uses global vars: <none>
+    #     via fun call: $word %special %word @a %prefix %suffix
     return plural('N');
 }
 
 sub plural_verb () {
+    # uses global vars: <none>
+    #     via fun call: $word %special %word @a %prefix %suffix
     return plural('V');
 }
 
 sub ed ()
 {
+    # uses global vars: $word %special @a
+    #     via fun call: %word %prefix %suffix
     local $_;
     $_ = $word;
     return copy_infl_list_set_level $special{"$_ v"} if exists $special{"$_ v"};
@@ -281,6 +293,8 @@ sub ed ()
 
 sub ing ()
 {
+    # uses global vars: $word @a
+    #     via fun call: %word
     local $_;
     $_ = $word;
     s/([^ei])e$/$1ing/i
@@ -298,6 +312,8 @@ sub ing ()
 
 sub er ()
 {
+    # uses global vars: $word @a
+    #     via fun call: %word
     local $_;
     $_ = $word;
     s/E$/er/i
@@ -313,6 +329,8 @@ sub er ()
 
 sub est ()
 {
+    # uses global vars: $word @a
+    #     via fun call: %word
     local $_;
     $_ = $word;
     s/e$/est/i
@@ -385,6 +403,8 @@ sub separate0 ($$) # $in $order_num
 # and stores the result into $in
 
 {
+    # uses global vars: %dontuse
+    #     via fun call: %variant %word %prefix %suffix
     my $in = $_[0];
     my $order_num = $_[1];
 
@@ -524,6 +544,8 @@ sub separate0 ($$) # $in $order_num
 sub separate ($$;$) # $in $order_num ; $notin
 
 {
+    # uses global vars: $inflections_c @inflections
+    #     via fun call: %dontuse %variant %word %prefix %suffix
     my $in = [copy_infl_list $_[0]];
     my $order_num = $_[1];
     my $notin = $_[2];
@@ -573,6 +595,8 @@ sub separate ($$;$) # $in $order_num ; $notin
 
 sub try ($$)
 {
+    # uses global vars: %word
+    #     via fun call: $inflections_c @inflections %dontuse %variant %prefix %suffix
     my($fun,$order_num) = @_;
     my(@res,@in,@notin);
     @res = &$fun;
@@ -586,6 +610,7 @@ sub try ($$)
 sub combine_inflections ($)
 # combines the inflection info into a single string
 {
+    # uses global vars: @inflections
     my ($pos) = @_;
     my $guess = $pos =~ /\?$/;
 
@@ -623,9 +648,9 @@ sub combine_inflections ($)
     return $str;
 }
 
-sub output ($)
-#uses globule variables $word, @inflections
-{
+sub output ($) {
+    # uses global vars: $word @LINES
+    #     via fun call: @inflections
     my ($pos) = @_;
 
     push @LINES, "$word $pos:" . combine_inflections($pos) . "\n";
@@ -633,6 +658,8 @@ sub output ($)
 
 sub output_notin ($)
 {
+    # uses global vars: $word @NOTIN
+    #     via fun call: @inflections
     my ($pos) = @_;
 
     push @NOTIN, "$word $pos:" . combine_inflections($pos) . "\n";
@@ -640,6 +667,7 @@ sub output_notin ($)
 
 sub proc_infl_str ($$)
 {
+    # uses global vars: @inflections
     my ($line, $info) = @_;
     my @l;
     my $i = 0;
@@ -718,6 +746,8 @@ while (<F>) { s/\r?\n//; $suffix{$_} = 1; }
 
 sub try_V ()
 {
+    # uses global vars: $_ $word %special @LINES $inflections_c @inflections $is_verb
+    #     via fun call: %word @a @NOTIN %dontuse %variant %prefix %suffix
     return if ($WITH_POS_ONLY && !/[Vti]/);
     $is_verb = 0;
     if (exists $special{"$word V"}) {
@@ -743,6 +773,8 @@ sub try_V ()
 }
 
 sub try_N () {
+    # uses global vars: $_ $word %word $inflections_c @inflections
+    #     via fun call: %special @a @LINES @NOTIN %dontuse %variant %prefix %suffix
     return if ($WITH_POS_ONLY && !/N/);
     $inflections_c = 0; @inflections = ();
     try(\&plural_noun,0);
@@ -785,6 +817,8 @@ sub try_N () {
 }
 
 sub try_A () {
+    # uses global vars: $_ $word %special @LINES $inflections_c @inflections
+    #     via fun call: %word @a @NOTIN %dontuse %variant %prefix %suffix
     return if ($WITH_POS_ONLY && !/[Av]/);
     $inflections_c = 0; @inflections = ();
     if (exists $special{"$word A"}) {
